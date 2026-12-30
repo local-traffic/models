@@ -1,33 +1,39 @@
 # local-traffic models
 
-Detection models for [local-traffic edge](https://github.com/local-traffic/edge) that nobody else publishes in the
-format the app needs, so a Raspberry Pi downloads them instead of converting them itself.
+Compiled detection models for [local-traffic edge](https://github.com/local-traffic/edge), so a Raspberry Pi downloads
+them instead of converting them itself.
 
 The model files are attached to the [releases](https://github.com/local-traffic/models/releases), not kept in git.
 Get them with the script of the edge app, it also checks their SHA-256:
 
 ```bash
-python scripts/download_models.py yolov8n-ncnn
+python scripts/download_models.py                  # what the app chooses from by the hardware
+python scripts/download_models.py yolov8m-hailo    # by name, --list shows all
 ```
 
-Models that are published by their authors (YOLOv8 `.pt`, RF-DETR, Hailo `.hef`) are not here; the script downloads
-them from there. The list of all models with their addresses is
+The original weights (YOLOv8 `.pt`, RF-DETR) are not here, the script downloads them from their authors. The list of all
+models with their addresses is
 [`backend/detectors/model_catalog.py`](https://github.com/local-traffic/edge/blob/main/backend/detectors/model_catalog.py).
 
 ## Models
 
-| File | Model | Format | Input | Classes | Since |
-|---|---|---|---|---|---|
-| `yolov8n_ncnn_model.zip` | YOLOv8n | NCNN | 640x640 | 80 COCO classes | v1 |
+All are YOLOv8 with 640x640 input and the 80 COCO classes, not retrained.
 
-Checksums are in [SHA256SUMS](SHA256SUMS).
+| File | Model | For | Since |
+|---|---|---|---|
+| `yolov8n_ncnn_model.zip` | YOLOv8n | NCNN: any Pi, on the CPU or a Vulkan GPU | v1 |
+| `yolov8n_hailo8l.hef` | YOLOv8n | Hailo-8L (AI Kit, 13 TOPS AI HAT+) | v1 |
+| `yolov8m_hailo8l.hef` | YOLOv8m | Hailo-8L | v1 |
+| `yolov8l_hailo8l.hef` | YOLOv8l | Hailo-8L | v1 |
+| `yolov8x_hailo8l.hef` | YOLOv8x | Hailo-8L | v1 |
+
+Checksums are in [SHA256SUMS](SHA256SUMS). How to publish: [RELEASING.md](RELEASING.md).
 
 ### yolov8n_ncnn_model.zip
 
-- **Source:** `yolov8n.pt` by [Ultralytics](https://github.com/ultralytics/ultralytics), trained on COCO, from
-  [their v8.3.0 assets](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt). Not retrained or
-  changed here, only converted.
-- **Converted** on 2025-12-13 with Ultralytics 8.3.235, image size 640, batch 1, no half precision:
+- **Source:** `yolov8n.pt` by [Ultralytics](https://github.com/ultralytics/ultralytics), from
+  [their v8.3.0 assets](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt).
+- **Converted by us** on 2025-12-13 with Ultralytics 8.3.235, image size 640, batch 1, no half precision:
 
   ```bash
   pip install ultralytics==8.3.235 ncnn
@@ -43,21 +49,24 @@ Checksums are in [SHA256SUMS](SHA256SUMS).
 
 A new export gives an equivalent model, but not the same bytes and checksum.
 
-## Publishing a release
+### yolov8{n,m,l,x}_hailo8l.hef
 
-1. Put the new files into `release/` (gitignored) and describe their source and creation above.
-2. `(cd release && sha256sum *) > SHA256SUMS`, commit, push.
-3. Attach the files to a new release:
+- **Source:** compiled by Hailo, not by us: unchanged copies from the
+  [Hailo Model Zoo v2.11](https://github.com/hailo-ai/hailo_model_zoo/tree/v2.11), which took the weights from
+  [Ultralytics](https://github.com/ultralytics/ultralytics). Only the chip was added to the file name. Original address:
+  `https://hailo-model-zoo.s3.eu-west-2.amazonaws.com/ModelZoo/Compiled/v2.11.0/hailo8l/yolov8n.hef` (`m`, `l`, `x` alike).
+- **Compiled** with Dataflow Compiler 3.27.0, for HailoRT 4.17.0. NMS is part of the model.
+- **Compiling one yourself**, for example a fine-tuned model, needs an x86 Linux PC, the Hailo Dataflow Compiler (free
+  registration at Hailo) and images for the calibration, see the zoo's
+  [getting started](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.11/docs/GETTING_STARTED.rst):
 
-   ```bash
-   gh release create v1 release/* --title v1 --notes "YOLOv8n for NCNN"
-   ```
+  ```bash
+  hailomz compile yolov8n --hw-arch hailo8l
+  ```
 
-   On the GitHub web page: Releases → Draft a new release → tag `v1` → drop the files of `release/` there.
-4. Put the address and the checksum into `MODEL_DOWNLOADS` in `model_catalog.py` of edge.
-
-Never replace a file of an existing release: edge versions in use expect its checksum. Make a new release instead.
+A `.hef` runs only on the chip it was compiled for: these are not for the Hailo-10H.
 
 ## License
 
-YOLOv8 and models made from it are licensed under [AGPL-3.0](LICENSE) by Ultralytics.
+The models are made from YOLOv8 by Ultralytics, licensed under [AGPL-3.0](LICENSE). The Hailo Model Zoo, where the `.hef`
+files come from, is licensed under [MIT](LICENSE-HAILO).
